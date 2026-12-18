@@ -274,10 +274,11 @@ export default Plugin.define({
       } catch {
         // body is not JSON: keep the structured message
       }
+      const raw = bodyMessage || err.message || ""
       quotaLimit = {
         at: Date.now(),
         limitName,
-        message: bodyMessage || err.message || "",
+        message: raw.length > 140 ? `${raw.slice(0, 139).trimEnd()}…` : raw,
         retryAfterMs: err.retryAfterMs ?? 0,
         status: err.status ?? 0,
       }
