@@ -24,6 +24,8 @@ number it shows answers one actionable question: *am I about to waste tokens?*
   reasoning), cache read, hit %, cost.
 - **OpenCode Go daily budget** (default 25M new tokens/day) shown as a line in
   the dialog and the report.
+- **Go quota state**: when the provider rejects a call with 429, the window
+  (5h/weekly/monthly), reset time and message are kept and shown.
 - **Free models available now** (cost zero on every tier), so work can be
   routed there instead of spending.
 - Status levels per session (🟢 ok / 🟠 warn / 🔴 floor / ⚪ idle) rendered in
@@ -88,7 +90,8 @@ from the terminal:
 - [x] GUI button (composer pill + `/spendline`) opening a dialog with config
       and the auto-compact toggle (RPC)
 - [x] opt-in auto-compact below the floor
-- [ ] Go allowance from `x-ratelimit-*` headers (5h / week / month windows)
+- [x] Go quota capture: window, reset time and message from 429 responses
+      (`x-ratelimit-*` headers are parsed too when a build sends them)
 - [ ] sub-agent rollup into the root session
 - [ ] TUI status line
 

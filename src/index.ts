@@ -172,6 +172,8 @@ export default Plugin.define({
           appHit,
           appNewTokens,
           appCacheRead,
+          quota: quotaLines(),
+          quotaAt: quotaLimit?.at ?? quota?.at ?? 0,
         }
       },
     })
@@ -224,6 +226,89 @@ export default Plugin.define({
       return { level, hit: h, ctxAvg, calls: recent.length }
     }
 
+    // latest rate-limit snapshot from a Go response (5h/week/month windows)
+    let quota: { at: number; headers: Record<string, string> } | undefined
+    // latest Go limit rejection (429): the provider reports the window and reset
+    let quotaLimit:
+      | { at: number; limitName: string; message: string; retryAfterMs: number; status: number }
+      | undefined
+
+    const duration = (ms: number) => {
+      const d = Math.floor(ms / 86_400_000)
+      const h = Math.floor((ms % 86_400_000) / 3_600_000)
+      const min = Math.floor((ms % 3_600_000) / 60_000)
+      return [d ? `${d}d` : "", h ? `${h}h` : "", min ? `${min}m` : ""].filter(Boolean).join(" ") || "<1m"
+    }
+
+    const captureLimit = (err: {
+      type?: string
+      message?: string
+      status?: number
+      retryAfterMs?: number
+      response?: { body?: string }
+    }) => {
+      if (err.status !== 429 && !String(err.type ?? "").includes("limit")) return
+      let limitName = ""
+      let bodyMessage = ""
+      try {
+        const parsed = JSON.parse(err.response?.body ?? "{}") as {
+          error?: { message?: string }
+          metadata?: { limitName?: string }
+        }
+        limitName = parsed.metadata?.limitName ?? ""
+        bodyMessage = parsed.error?.message ?? ""
+      } catch {
+        // body is not JSON: keep the structured message
+      }
+      quotaLimit = {
+        at: Date.now(),
+        limitName,
+        message: bodyMessage || err.message || "",
+        retryAfterMs: err.retryAfterMs ?? 0,
+        status: err.status ?? 0,
+      }
+    }
+
+    const quotaLines = () => {
+      if (quotaLimit) {
+        const resetAt = quotaLimit.retryAfterMs ? quotaLimit.at + quotaLimit.retryAfterMs : 0
+        return [
+          `${quotaLimit.limitName || "go"} limit reached (HTTP ${quotaLimit.status})`,
+          ...(resetAt
+            ? [`resets in ${duration(quotaLimit.retryAfterMs)} · ${new Date(resetAt).toLocaleString()}`]
+            : []),
+          ...(quotaLimit.message ? [quotaLimit.message] : []),
+        ]
+      }
+      if (!quota) return []
+      const h = quota.headers
+      const lines: string[] = []
+      for (const [k, v] of Object.entries(h)) {
+        const u = k.match(/ratelimit-unified-(.+)-utilization$/)
+        if (u) {
+          const reset = h[k.replace("utilization", "reset")]
+          const resetTxt = reset ? ` · reset ${reset}` : ""
+          lines.push(`${u[1]}: ${(Number(v) * 100).toFixed(0)}% used${resetTxt}`)
+          continue
+        }
+        const rl = k.match(/x-ratelimit-(limit|remaining|reset)-(.+)$/)
+        if (rl) {
+          const [, field, win] = rl
+          lines.push(`${win}: ${field} ${v}`)
+        }
+      }
+      return lines.length ? lines : Object.entries(h).slice(0, 8).map(([k, v]) => `${k}: ${v}`)
+    }
+
+    const quotaHook = await ctx.session.hook("http.response", (event) => {
+      if (event.model.providerID !== "opencode-go") return
+      const headers: Record<string, string> = {}
+      event.response.headers.forEach((value, key) => {
+        if (/ratelimit|quota/i.test(key)) headers[key.toLowerCase()] = value
+      })
+      if (Object.keys(headers).length) quota = { at: Date.now(), headers }
+    })
+
     const controller = new AbortController()
     void (async () => {
       for await (const event of ctx.event.subscribe({
@@ -239,8 +324,16 @@ export default Plugin.define({
         const data = event.data as {
           sessionID: string
           cost?: number
+          error?: {
+            type?: string
+            message?: string
+            status?: number
+            retryAfterMs?: number
+            response?: { body?: string }
+          }
           tokens?: { input: number; output: number; reasoning: number; cache: { read: number; write: number } }
         }
+        if (event.type === "session.step.failed" && data.error) captureLimit(data.error)
         if (!data.tokens) continue
         const s = state(data.sessionID)
         if (s.provider === "?") {
@@ -361,6 +454,7 @@ export default Plugin.define({
       controller.abort()
       clearInterval(flushTimer)
       if (dirty) persist()
+      void quotaHook.dispose().catch(() => {})
     }
   },
 })

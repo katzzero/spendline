@@ -36,6 +36,8 @@ const statsSchema = {
     appHit: { type: "number" },
     appNewTokens: { type: "number" },
     appCacheRead: { type: "number" },
+    quota: { type: "array", items: { type: "string" } },
+    quotaAt: { type: "number" },
   },
   required: [
     "level",
@@ -53,6 +55,8 @@ const statsSchema = {
     "appHit",
     "appNewTokens",
     "appCacheRead",
+    "quota",
+    "quotaAt",
   ],
   additionalProperties: false,
 } as const

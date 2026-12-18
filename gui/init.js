@@ -126,6 +126,15 @@ module.exports = plugin.defineWindow((ctx) => {
 
         rows.push(ui.divider())
 
+        // 3b. provider quota from response headers
+        head("Provider quota", "Rate-limit headers from the last OpenCode Go response.")
+        if (stats && stats.quota && stats.quota.length) {
+          stats.quota.forEach((l) => line(l))
+          sub(`snapshot ${stats.quotaAt ? new Date(stats.quotaAt).toLocaleTimeString() : "?"}`)
+        } else sub("no snapshot yet")
+
+        rows.push(ui.divider())
+
         // 4. auto-compact
         rows.push(
           ui.row({ gap: 8, align: "center" }, [
