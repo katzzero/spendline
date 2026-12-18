@@ -1,0 +1,20 @@
+# NOTICE
+
+SpendLine is MIT-licensed. Its design draws on ideas and formulas from these
+MIT-licensed projects; each keeps its original copyright with its authors:
+
+- opencode-cache-hit (MIT) - sub-agent rollup into the root session view.
+- @alex123bob/opencode-cache-stats (MIT) - cache hit formula
+  `cacheRead / (cacheRead + cacheWrite + inputRaw)`.
+- opencode-usage-updated / opencode-usage-insights (MIT) - OpenCode Go
+  allowance forecast from `x-ratelimit-*` response headers.
+- opencode-plugin-context (MIT) - context bar math (used / left / reserved).
+- opencode-cost-stats (MIT) - sidebar layout and per-model/per-agent shares.
+- opencode-sidebar-usage (MIT) - per-turn token breakdown.
+- opencode-plugin-session-token-summary (MIT) - configurable metric panel.
+- opencode-mem (MIT) - storage and aggregation patterns.
+
+No source code has been copied yet; if a snippet is vendored later, the exact
+file and its copyright header will be preserved here.
+
+`docs/openapi.json` is a snapshot of the public OpenCode server API contract.

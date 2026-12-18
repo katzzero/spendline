@@ -1,0 +1,8 @@
+#:schema ../node_modules/@opencode/plugin/gui-experimental/plugin.schema.json
+id = "spendline"
+name = "SpendLine"
+version = "0.1.0"
+# contract MAJOR.MINOR of the GUI plugin API this was written against
+contract = "1.20"
+description = "Token spend and prompt-cache guard: live hit rate, daily Go budget, free models available."
+capabilities = ["server-write"]
