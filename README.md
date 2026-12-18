@@ -25,7 +25,8 @@ number it shows answers one actionable question: *am I about to waste tokens?*
 - **OpenCode Go daily budget** (default 25M new tokens/day) shown as a line in
   the dialog and the report.
 - **Go quota state**: when the provider rejects a call with 429, the window
-  (5h/weekly/monthly), reset time and message are kept and shown.
+  (5h/weekly/monthly), reset time and message are kept and shown, persisted
+  across restarts and marked stale once the reset time passes.
 - **Free models available now** (cost zero on every tier), so work can be
   routed there instead of spending.
 - Status levels per session (🟢 ok / 🟠 warn / 🔴 floor / ⚪ idle) rendered in

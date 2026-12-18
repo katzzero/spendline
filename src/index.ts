@@ -233,6 +233,10 @@ export default Plugin.define({
       | { at: number; limitName: string; message: string; retryAfterMs: number; status: number }
       | undefined
 
+    // restore the quota state persisted by a previous instance
+    quota = ((await ctx.storage.get("quotaHeaders").catch(() => undefined)) as typeof quota) ?? undefined
+    quotaLimit = ((await ctx.storage.get("quotaLimit").catch(() => undefined)) as typeof quotaLimit) ?? undefined
+
     const duration = (ms: number) => {
       const d = Math.floor(ms / 86_400_000)
       const h = Math.floor((ms % 86_400_000) / 3_600_000)
@@ -267,15 +271,21 @@ export default Plugin.define({
         retryAfterMs: err.retryAfterMs ?? 0,
         status: err.status ?? 0,
       }
+      void ctx.storage.set("quotaLimit", quotaLimit).catch(() => {})
     }
 
     const quotaLines = () => {
       if (quotaLimit) {
         const resetAt = quotaLimit.retryAfterMs ? quotaLimit.at + quotaLimit.retryAfterMs : 0
+        const now = Date.now()
         return [
           `${quotaLimit.limitName || "go"} limit reached (HTTP ${quotaLimit.status})`,
           ...(resetAt
-            ? [`resets in ${duration(quotaLimit.retryAfterMs)} · ${new Date(resetAt).toLocaleString()}`]
+            ? [
+                resetAt > now
+                  ? `resets in ${duration(resetAt - now)} · ${new Date(resetAt).toLocaleString()}`
+                  : `reset at ${new Date(resetAt).toLocaleString()} (passed - state may be stale)`,
+              ]
             : []),
           ...(quotaLimit.message ? [quotaLimit.message] : []),
         ]
@@ -306,7 +316,10 @@ export default Plugin.define({
       event.response.headers.forEach((value, key) => {
         if (/ratelimit|quota/i.test(key)) headers[key.toLowerCase()] = value
       })
-      if (Object.keys(headers).length) quota = { at: Date.now(), headers }
+      if (Object.keys(headers).length) {
+        quota = { at: Date.now(), headers }
+        void ctx.storage.set("quotaHeaders", quota).catch(() => {})
+      }
     })
 
     const controller = new AbortController()
