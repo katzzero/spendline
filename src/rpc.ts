@@ -33,6 +33,9 @@ const statsSchema = {
     todayCalls: { type: "number" },
     goBudgetToday: { type: "number" },
     dailyBudgetGo: { type: "number" },
+    appHit: { type: "number" },
+    appNewTokens: { type: "number" },
+    appCacheRead: { type: "number" },
   },
   required: [
     "level",
@@ -47,6 +50,9 @@ const statsSchema = {
     "todayCalls",
     "goBudgetToday",
     "dailyBudgetGo",
+    "appHit",
+    "appNewTokens",
+    "appCacheRead",
   ],
   additionalProperties: false,
 } as const

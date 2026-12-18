@@ -143,6 +143,19 @@ export default Plugin.define({
           cacheRead = agg.cacheRead
         }
         const go = days.get(`${today}|opencode-go`)
+        // the app's own cumulative numbers (same source the Context page shows)
+        let appHit = 0
+        let appNewTokens = 0
+        let appCacheRead = 0
+        if (focus) {
+          const info = await ctx.session.get({ sessionID: focus }).catch(() => undefined)
+          if (info) {
+            const t = info.tokens
+            appHit = hit({ ...empty(), input: t.input, cacheRead: t.cache.read, cacheWrite: t.cache.write })
+            appNewTokens = t.input + t.output + t.reasoning
+            appCacheRead = t.cache.read
+          }
+        }
         return {
           level: level as string,
           hit: h,
@@ -156,6 +169,9 @@ export default Plugin.define({
           todayCalls: todayAgg.calls,
           goBudgetToday: go ? go.input + go.output + go.reasoning : 0,
           dailyBudgetGo: cfg.dailyBudgetGo,
+          appHit,
+          appNewTokens,
+          appCacheRead,
         }
       },
     })

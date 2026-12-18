@@ -91,45 +91,54 @@ module.exports = plugin.defineWindow((ctx) => {
     render: (view) =>
       view.Memo("dialog", changed.Version(), () => {
         const rows = []
+        const head = (title, desc) => {
+          rows.push(ui.text(title, { size: 12 }))
+          if (desc) rows.push(ui.text(desc, { size: 11, color: "text-weak" }))
+        }
+        const line = (text) => rows.push(ui.text(text, { size: 13 }))
+        const sub = (text) => rows.push(ui.text(text, { size: 11, color: "text-weak" }))
+
         if (error) rows.push(ui.text(error, { size: 12, color: "status-danger" }))
 
+        // 1. session window (ours)
+        head("Session window", `Rolling average over the last ${config ? config.window : 20} calls of this session.`)
         if (stats) {
-          rows.push(
-            ui.row({ gap: 8, align: "center" }, [
-              ui.text(`${dot[stats.level] ?? "⚪"} session hit ${pct(stats.hit)}`, { size: 13 }),
-              ui.text(`${stats.calls} calls · ctx ${fmt(stats.ctxAvg)}`, { size: 12, color: "text-weak" }),
-              ui.spacer(),
-              ui.button({ text: "Refresh", size: "small", onPress: view.Handler(() => refresh()) }),
-            ]),
-          )
-          rows.push(
-            ui.text(`new ${fmt(stats.newTokens)} · cache read ${fmt(stats.cacheRead)}`, {
-              size: 12,
-              color: "text-weak",
-            }),
-          )
-          rows.push(
-            ui.text(
-              `today ${fmt(stats.todayNew)} new · ${pct(stats.todayHit)} hit · ${stats.todayCalls} calls · go ${fmt(stats.goBudgetToday)}/${fmt(stats.dailyBudgetGo)}`,
-              { size: 12, color: "text-weak" },
-            ),
-          )
-        } else {
-          rows.push(ui.text("loading…", { size: 12, color: "text-weak" }))
-        }
+          line(`${dot[stats.level] ?? "⚪"} ${pct(stats.hit)} cache hit · ${stats.calls} calls · avg context ${fmt(stats.ctxAvg)}`)
+          sub(`new ${fmt(stats.newTokens)} · cache read ${fmt(stats.cacheRead)}`)
+        } else sub("loading…")
 
         rows.push(ui.divider())
 
+        // 2. app totals (theirs - same source as the Context page)
+        head("App totals", "Whole session, as the Context page shows it.")
+        if (stats) {
+          line(`${pct(stats.appHit)} cache hit · ${fmt(stats.appNewTokens)} new · cache read ${fmt(stats.appCacheRead)}`)
+        } else sub("loading…")
+
+        rows.push(ui.divider())
+
+        // 3. today, every session
+        head("Today", "Every session in this server.")
+        if (stats) {
+          line(`${fmt(stats.todayNew)} new · ${pct(stats.todayHit)} cache hit · ${stats.todayCalls} calls`)
+          sub(`OpenCode Go budget: ${fmt(stats.goBudgetToday)} of ${fmt(stats.dailyBudgetGo)}`)
+        } else sub("loading…")
+
+        rows.push(ui.divider())
+
+        // 4. auto-compact
         rows.push(
           ui.row({ gap: 8, align: "center" }, [
+            ui.text("Auto-compact", { size: 12 }),
+            ui.spacer(),
             ui.switch({
               checked: !!(config && config.autoCompact),
               onChange: view.Handler((event) => setAuto(!!event.checked)),
             }),
-            ui.text(`auto-compact ${config && config.autoCompact ? "ON" : "OFF"}`, { size: 13 }),
+            ui.text(config && config.autoCompact ? "ON" : "OFF", { size: 12, color: "text-weak" }),
           ]),
         )
-
+        sub("Compacts a monitored (cloud) session when a threshold is reached. 10 min cooldown.")
         if (config) {
           rows.push(
             ui.row({ gap: 8 }, [
@@ -156,19 +165,15 @@ module.exports = plugin.defineWindow((ctx) => {
               }),
             ]),
           )
-          rows.push(
-            ui.text(
-              `warn ${pct(config.warn)} · floor ${pct(config.floor)} · window ${config.window} · min ctx ${fmt(config.minCtx)}`,
-              { size: 11, color: "text-weak" },
-            ),
-          )
-          rows.push(
-            ui.text("threshold changes apply to this run; set options in opencode.json to persist", {
-              size: 11,
-              color: "text-weak",
-            }),
-          )
+          sub(`warn ${pct(config.warn)} · floor ${pct(config.floor)} · min ctx ${fmt(config.minCtx)} · changes apply to this run only`)
         }
+
+        rows.push(ui.divider())
+        rows.push(
+          ui.row({ gap: 8, justify: "end" }, [
+            ui.button({ text: "Refresh", size: "small", onPress: view.Handler(() => refresh()) }),
+          ]),
+        )
 
         return ui.col({ w: "full", pad: 12, gap: 8 }, rows)
       }),
