@@ -147,6 +147,8 @@ export default Plugin.define({
         let appHit = 0
         let appNewTokens = 0
         let appCacheRead = 0
+        let model = ""
+        let free = false
         if (focus) {
           const info = await ctx.session.get({ sessionID: focus }).catch(() => undefined)
           if (info) {
@@ -154,6 +156,12 @@ export default Plugin.define({
             appHit = hit({ ...empty(), input: t.input, cacheRead: t.cache.read, cacheWrite: t.cache.write })
             appNewTokens = t.input + t.output + t.reasoning
             appCacheRead = t.cache.read
+            model = `${info.model?.providerID ?? "?"}/${info.model?.id ?? "?"}`
+            const registry = await ctx.model.list().catch(() => undefined)
+            const m = registry?.data.find(
+              (x) => x.providerID === info.model?.providerID && x.modelID === info.model?.id,
+            )
+            free = !!m && m.cost.every((c) => !c.input && !c.output && !c.cache.read && !c.cache.write)
           }
         }
         return {
@@ -172,6 +180,8 @@ export default Plugin.define({
           appHit,
           appNewTokens,
           appCacheRead,
+          model,
+          free,
           quota: quotaLines(),
           quotaAt: quotaLimit?.at ?? quota?.at ?? 0,
         }
@@ -417,6 +427,7 @@ export default Plugin.define({
           const free = (models?.data ?? [])
             .filter((m) => m.cost.every((c) => !c.input && !c.output && !c.cache.read && !c.cache.write))
             .map((m) => `${m.providerID}/${m.modelID}`)
+          const freeSet = new Set(free)
 
           const today = day(Date.now())
           const todayRows = [...days.entries()]
@@ -443,13 +454,14 @@ export default Plugin.define({
               s.steps.forEach((x) => add(agg, x))
               const st = statusOf(s)
               const label = (s.title || `${id.slice(0, 20)}…`).slice(0, 28)
-              return `${badge[st.level]} ${label} ${s.provider}/${s.model}: calls=${st.calls} ` +
+              const isFree = freeSet.has(`${s.provider}/${s.model}`)
+              return `${badge[st.level]} ${label} ${s.provider}/${s.model}${isFree ? " (free)" : ""}: calls=${st.calls} ` +
                 `ctx-avg=${fmt(st.ctxAvg)} hit=${(st.hit * 100).toFixed(1)}% new=${fmt(agg.input + agg.output + agg.reasoning)}`
             })
 
           const lines = [
             `SpendLine report ${new Date().toISOString()}`,
-            `free models available: ${free.length ? free.join(", ") : "none"}`,
+            `free models available: ${freeSet.size}`,
             ...(budgetLine ? [budgetLine] : []),
             "",
             "today:",

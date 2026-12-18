@@ -103,7 +103,12 @@ module.exports = plugin.defineWindow((ctx) => {
         // 1. session window (ours)
         head("Session window", `Rolling average over the last ${config ? config.window : 20} calls of this session.`)
         if (stats) {
-          line(`${dot[stats.level] ?? "⚪"} ${pct(stats.hit)} cache hit · ${stats.calls} calls · avg context ${fmt(stats.ctxAvg)}`)
+          rows.push(
+            ui.row({ gap: 8, align: "center" }, [
+              ui.text(`${dot[stats.level] ?? "⚪"} ${pct(stats.hit)} cache hit · ${stats.calls} calls · avg context ${fmt(stats.ctxAvg)}`, { size: 13 }),
+            ]),
+          )
+          sub(`model ${stats.model || "?"}${stats.free ? " · free" : ""}`)
           sub(`new ${fmt(stats.newTokens)} · cache read ${fmt(stats.cacheRead)}`)
         } else sub("loading…")
 
